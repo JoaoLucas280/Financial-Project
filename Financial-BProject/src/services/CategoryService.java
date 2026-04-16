@@ -10,7 +10,7 @@ public class CategoryService {
 
     List<Category> categories = new ArrayList<>();
 
-    private Integer categoryIdu = 1;
+    private Integer categoryCountId = 1;
 
 
 
@@ -24,8 +24,8 @@ public class CategoryService {
             }
 
         }
-        category.setId(categoryIdu);
-        categoryIdu++;
+        category.setId(categoryCountId);
+        categoryCountId++;
         categories.add(category);
     }
 
