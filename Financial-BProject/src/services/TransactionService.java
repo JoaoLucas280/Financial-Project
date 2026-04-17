@@ -2,17 +2,21 @@ package services;
 
 import entities.Category;
 import entities.Transaction;
+import enum_entities.TransactionOrder;
 import enum_entities.TransactionType;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 
 public class TransactionService {
 
     private List<Transaction> transactions = new ArrayList<>();
     CategoryService categoryService = new CategoryService();
+
 
     private Integer transactionCountId = 1;
 
@@ -132,9 +136,96 @@ public class TransactionService {
         return filterTransactions;
     }
 
-    public List<Transaction> orderTransactionsByDate() {
-        List<Transaction> sorted = new ArrayList<>(transactions);
-        sorted.sort((t1, t2) -> t1.getTransactionDate().compareTo(t2.getTransactionDate()));
-        return sorted;
+    public List<Transaction> filterTransactions(TransactionType type, Category category, LocalDateTime startDate, LocalDateTime endDate, TransactionOrder order) {
+        List<Transaction> filteredTransactions = new ArrayList<>();
+        if (startDate != null && endDate != null) {
+            if (startDate.isAfter(endDate)) {
+                throw new IllegalArgumentException("A data inicial não pode ser após a final!");
+            }
+        }
+        for (Transaction t : transactions) {
+            if (type != null && t.getType() != type) {
+                continue;
+            }
+            if (category != null && t.getCategory().getId() != category.getId()) {
+                continue;
+            }
+            if (startDate != null && t.getTransactionDate().isBefore(startDate)) {
+                continue;
+            }
+            if (endDate != null && t.getTransactionDate().isAfter(endDate)) {
+                continue;
+            }
+            filteredTransactions.add(t);
+        }
+            if (order != null) {
+                switch (order) {
+
+                    case DATE_ASC :
+                        filteredTransactions.sort((t1, t2) -> t1.getTransactionDate().compareTo(t2.getTransactionDate()));
+                        break;
+
+                    case DATE_DESC :
+                        filteredTransactions.sort((t1, t2) -> t2.getTransactionDate().compareTo(t1.getTransactionDate()));
+                        break;
+
+                    case AMOUNT_ASC :
+                        filteredTransactions.sort((t1, t2) -> t1.getAmount().compareTo(t2.getAmount()));
+                        break;
+
+                    case AMOUNT_DESC :
+                        filteredTransactions.sort((t1, t2) -> t2.getAmount().compareTo(t1.getAmount()));
+                        break;
+                }
+            }
+
+        return  filteredTransactions;
     }
+
+    public Map<Category, Double> totalByCategory() {
+        Map<Category, Double> totalByCategory = new HashMap<>();
+        Category category;
+        Double amount;
+        for (Transaction t : transactions) {
+            category = t.getCategory();
+            amount = t.getAmount();
+            if(t.getType() == TransactionType.EXPENSE){
+                amount = amount * -1;
+            }
+            if (!totalByCategory.containsKey(category)) {
+                totalByCategory.put(category, amount);
+            }else if (totalByCategory.containsKey(category)) {
+                totalByCategory.put(category, totalByCategory.get(category) + amount);
+            }
+        }
+        return totalByCategory;
+    }
+
+    public Map<Category, Double> totalByCategoryWithFilter(TransactionType type, Category category, LocalDateTime startDate, LocalDateTime endDate, TransactionOrder order){
+        List<Transaction> filteredTransactions = filterTransactions(type, category, startDate, endDate, order);
+        Map<Category, Double> totalByCategoryFiltered = new HashMap<>();
+        for (Transaction t : filteredTransactions) {
+            Category categoryMap  = t.getCategory();
+            Double amount = t.getAmount();
+            if(t.getType() == TransactionType.EXPENSE){
+                amount = amount * -1;
+            }
+            if (!totalByCategoryFiltered.containsKey(categoryMap)) {
+               totalByCategoryFiltered.put(categoryMap, amount);
+            }else{
+                totalByCategoryFiltered.put(categoryMap, totalByCategoryFiltered.get(categoryMap) + amount);
+            }
+        }
+        return totalByCategoryFiltered;
+    }
+
+    public Category getCategoryWithMostExpenses(TransactionType type, Category category,
+                                                LocalDateTime startDate, LocalDateTime endDate,
+                                                TransactionOrder order) {
+        Map<Category, Double> totals = totalByCategoryWithFilter(type, category, startDate, endDate, order);
+
+        if (totals.isEmpty()) {
+            return null;
+        }
+
 }
